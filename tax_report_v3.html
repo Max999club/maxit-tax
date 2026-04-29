@@ -24,7 +24,7 @@
 </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, doc, setDoc, getDoc, getDocs, addDoc, updateDoc,
+import { getFirestore, collection, doc, setDoc, getDoc, getDocs, addDoc, updateDoc, deleteDoc,
          query, orderBy, where, limit, writeBatch, serverTimestamp, increment, Timestamp
        } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut
@@ -516,29 +516,80 @@ window.saveExpense = window._m_saveExpense = async () => {
   } catch(e) { toast('❌ '+e.message,'err'); }
 };
 
+window._expenseData = []; // เก็บข้อมูลทั้งหมดไว้ใช้ตอนปริ้น
+
 window.loadExpenseList = async () => {
   const tbody=document.getElementById('expBody');
   if (!tbody) return;
-  tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:16px;color:#60a5fa">⟳ กำลังโหลด...</td></tr>';
+  tbody.innerHTML='<tr><td colspan="11" style="text-align:center;padding:16px;color:#60a5fa">⟳ กำลังโหลด...</td></tr>';
   try {
     const snap=await getDocs(query(collection(db,'purchase_invoices'),orderBy('doc_date','desc'),limit(100)));
-    if (!snap.size){tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:20px;color:#888">ยังไม่มีข้อมูล</td></tr>';return;}
-    tbody.innerHTML='';
-    snap.forEach(d=>{
-      const r=d.data();
-      const dt=r.doc_date?.toDate?.()?.toLocaleDateString('th-TH')||'—';
-      tbody.innerHTML+=`<tr>
-        <td>${r.doc_no||'—'}</td><td>${dt}</td>
-        <td>${r.supplier_name||''}</td>
-        <td>${r.category||''}</td>
-        <td class="num">${r.qty||0}</td>
-        <td>${r.unit||'—'}</td>
-        <td class="num">${fmt(r.subtotal)}</td>
-        <td class="num" style="color:#F59E0B">${fmt(r.vat_amt)}</td>
-        <td class="num" style="font-weight:700">${fmt(r.grand_total)}</td>
-      </tr>`;
-    });
-  } catch(e){tbody.innerHTML=`<tr><td colspan="9">❌ ${e.message}</td></tr>`;}
+    if (!snap.size){tbody.innerHTML='<tr><td colspan="11" style="text-align:center;padding:20px;color:#888">ยังไม่มีข้อมูล</td></tr>';return;}
+    window._expenseData = [];
+    snap.forEach(d=>{ window._expenseData.push({id:d.id,...d.data()}); });
+    renderExpenseTable();
+  } catch(e){tbody.innerHTML=`<tr><td colspan="11">❌ ${e.message}</td></tr>`;}
+};
+
+function renderExpenseTable() {
+  const tbody=document.getElementById('expBody');
+  if (!tbody) return;
+  if (!window._expenseData.length){
+    tbody.innerHTML='<tr><td colspan="11" style="text-align:center;padding:20px;color:#888">ยังไม่มีข้อมูล</td></tr>';
+    return;
+  }
+  tbody.innerHTML = window._expenseData.map((r,i)=>{
+    const dt=r.doc_date?.toDate?.()?.toLocaleDateString('th-TH')||'—';
+    const vatLabel = r.vat_pct > 0 ? `<span style="color:#10B981;font-size:10px">VAT${r.vat_pct}%</span>` : `<span style="color:#94a3b8;font-size:10px">ไม่มีVAT</span>`;
+    return `<tr id="expRow${i}">
+      <td style="text-align:center"><input type="checkbox" checked onchange="updateExpSummary()" style="width:16px;height:16px;cursor:pointer" data-idx="${i}"></td>
+      <td>${r.doc_no||'—'}</td>
+      <td>${dt}</td>
+      <td>${r.supplier_name||''}</td>
+      <td>${r.category||''}</td>
+      <td class="num">${r.qty||0}</td>
+      <td>${r.unit||'—'}</td>
+      <td class="num">${fmt(r.subtotal)}</td>
+      <td class="num" style="color:#F59E0B">${fmt(r.vat_amt)}</td>
+      <td class="num" style="font-weight:700">${fmt(r.grand_total)}</td>
+      <td style="text-align:center">${vatLabel}<br><button onclick="deleteExpense('${r.id}',${i})" style="background:rgba(239,68,68,.2);color:#f87171;border:none;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;margin-top:2px">🗑 ลบ</button></td>
+    </tr>`;
+  }).join('');
+  updateExpSummary();
+}
+
+window.updateExpSummary = function() {
+  const checks = document.querySelectorAll('#expBody input[type=checkbox]');
+  let subVat=0, vatAmt=0, subNoVat=0, grandTotal=0;
+  checks.forEach(cb=>{
+    if(cb.checked){
+      const r = window._expenseData[parseInt(cb.dataset.idx)];
+      if(!r) return;
+      if(r.vat_pct > 0){ subVat += r.subtotal||0; vatAmt += r.vat_amt||0; }
+      else { subNoVat += r.subtotal||0; }
+      grandTotal += r.grand_total||0;
+    }
+  });
+  const el = document.getElementById('expSummaryBar');
+  if(el) el.innerHTML =
+    `<span>✅ มี VAT 7%: <b style="color:#10B981">${fmt(subVat)}</b> ฿ &nbsp;|&nbsp; VAT: <b style="color:#F59E0B">${fmt(vatAmt)}</b> ฿</span>
+     <span style="margin-left:16px">🚫 ไม่มี VAT: <b style="color:#60a5fa">${fmt(subNoVat)}</b> ฿</span>
+     <span style="margin-left:16px;font-size:15px;font-weight:700;color:#10B981">รวมสุทธิ: ${fmt(grandTotal)} ฿</span>`;
+};
+
+window.deleteExpense = async (id, idx) => {
+  if(!confirm('ยืนยันลบรายการนี้?')) return;
+  try {
+    await deleteDoc(doc(db,'purchase_invoices',id));
+    window._expenseData.splice(idx,1);
+    renderExpenseTable();
+    toast('✅ ลบแล้ว','ok');
+  } catch(e){ toast('❌ '+e.message,'err'); }
+};
+
+window.toggleAllExp = function(cb) {
+  document.querySelectorAll('#expBody input[type=checkbox]').forEach(c=>{ c.checked=cb.checked; });
+  updateExpSummary();
 };
 
 // Export ใบกำกับภาษีซื้อ Excel
@@ -575,106 +626,153 @@ window.exportExpenseExcel = async () => {
   } catch(e){toast('❌ '+e.message,'err');}
 };
 
-// ── PRINT ใบกำกับภาษีซื้อ ──
-window.printExpenseReport = async () => {
-  const monthStr = document.getElementById('expReportMonth').value;
-  if (!monthStr){ toast('กรุณาเลือกเดือนก่อนพิมพ์','err'); return; }
-  const [yr,mo] = monthStr.split('-').map(Number);
-  const thMonths = ['','มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน',
-                    'กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
-  const thMonth = `${thMonths[mo]} ${yr+543}`;
-  const start = Timestamp.fromDate(new Date(yr,mo-1,1));
-  const end   = Timestamp.fromDate(new Date(yr,mo,1));
-  try {
-    const snap = await getDocs(query(collection(db,'purchase_invoices'),
-      where('doc_date','>=',start),where('doc_date','<',end),orderBy('doc_date','asc')));
-    if (!snap.size){ toast('ไม่พบข้อมูลในเดือนนี้','err'); return; }
-    let rows='', totalSub=0, totalVat=0, totalGrand=0, no=0;
-    snap.forEach(d=>{
-      const r=d.data();
-      totalSub   += r.subtotal||0;
-      totalVat   += r.vat_amt||0;
-      totalGrand += r.grand_total||0;
-      const dt = r.doc_date?.toDate?.()?.toLocaleDateString('th-TH')||'—';
-      const qtyUnit = r.qty ? `${r.qty} ${r.unit||''}`.trim() : '—';
-      no++;
-      rows+=`<tr>
-        <td style="text-align:center">${no}</td>
-        <td>${r.doc_no||'—'}</td>
-        <td style="text-align:center">${dt}</td>
-        <td>${r.supplier_name||''}</td>
-        <td style="text-align:center">${r.tax_id||'—'}</td>
-        <td>${r.category||''}</td>
-        <td style="text-align:center">${qtyUnit}</td>
-        <td style="text-align:right">${fmt(r.subtotal)}</td>
-        <td style="text-align:right">${fmt(r.vat_amt)}</td>
-        <td style="text-align:right;font-weight:700">${fmt(r.grand_total)}</td>
-      </tr>`;
-    });
-    const html=`<!DOCTYPE html><html lang="th"><head>
-    <meta charset="UTF-8">
-    <title>รายงานภาษีซื้อ ${thMonth}</title>
-    <style>
-      @page { size: A4 landscape; margin: 12mm; }
-      body { font-family: 'Sarabun', 'TH Sarabun New', sans-serif; font-size: 12px; color: #000; }
-      .header { text-align: center; margin-bottom: 10px; }
-      .header h2 { font-size: 16px; margin: 0; }
-      .header h3 { font-size: 14px; margin: 4px 0 2px; }
-      .header p  { margin: 2px 0; font-size: 11px; }
-      .title { font-size: 14px; font-weight: bold; text-align: center; margin: 8px 0; border: 1px solid #000; padding: 4px; }
-      table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 11px; }
-      th { background: #d0d0d0; border: 1px solid #000; padding: 4px 6px; text-align: center; }
-      td { border: 1px solid #888; padding: 3px 6px; }
-      tr:nth-child(even) td { background: #f9f9f9; }
-      .total-row td { background: #e8e8e8; font-weight: bold; }
-      .footer { display: flex; justify-content: space-around; margin-top: 24px; }
-      .footer div { text-align: center; border-top: 1px solid #000; padding-top: 4px; width: 150px; font-size: 11px; }
-      .print-info { font-size: 10px; color: #666; margin-top: 6px; }
-    </style>
-    </head><body>
-    <div class="header">
-      <h2>ห้างหุ้นส่วนจำกัด สงัดการช่าง</h2>
-      <p>เลขที่ 30/2 หมู่7 ถ.ตรีรัตน์ ต.จันทนิมิต อ.เมือง จ.จันทบุรี 22000</p>
-      <p>เลขประจำตัวผู้เสียภาษีอากร 0215563007471</p>
-    </div>
-    <div class="title">รายงานภาษีซื้อ ประจำเดือน ${thMonth}</div>
+// ── PRINT ใบกำกับภาษีซื้อ (เฉพาะที่เลือก) ──
+window.printExpenseReport = () => {
+  const checks = document.querySelectorAll('#expBody input[type=checkbox]');
+  const selected = [];
+  checks.forEach(cb=>{
+    if(cb.checked){
+      const r = window._expenseData[parseInt(cb.dataset.idx)];
+      if(r) selected.push(r);
+    }
+  });
+  if(!selected.length){ toast('กรุณาเลือกรายการที่ต้องการปริ้นก่อนครับ','err'); return; }
+
+  // แยก VAT / ไม่มี VAT
+  const withVat   = selected.filter(r=>r.vat_pct>0);
+  const noVat     = selected.filter(r=>!r.vat_pct||r.vat_pct===0);
+
+  const sumSub    = arr => arr.reduce((s,r)=>s+(r.subtotal||0),0);
+  const sumVat    = arr => arr.reduce((s,r)=>s+(r.vat_amt||0),0);
+  const sumGrand  = arr => arr.reduce((s,r)=>s+(r.grand_total||0),0);
+
+  const totalSubVat   = sumSub(withVat);
+  const totalVatAmt   = sumVat(withVat);
+  const totalGrandVat = sumGrand(withVat);
+  const totalSubNoVat = sumSub(noVat);
+  const totalAll      = totalGrandVat + totalSubNoVat;
+
+  const makeRows = (arr) => arr.map((r,i)=>{
+    const dt = r.doc_date?.toDate?.()?.toLocaleDateString('th-TH')||'—';
+    const qtyUnit = r.qty ? `${r.qty} ${r.unit||''}`.trim() : '—';
+    return `<tr>
+      <td style="text-align:center">${i+1}</td>
+      <td>${r.doc_no||'—'}</td>
+      <td style="text-align:center">${dt}</td>
+      <td>${r.supplier_name||''}</td>
+      <td style="text-align:center">${r.tax_id||'—'}</td>
+      <td>${r.category||''}</td>
+      <td style="text-align:center">${qtyUnit}</td>
+      <td style="text-align:right">${fmt(r.subtotal)}</td>
+      <td style="text-align:right">${fmt(r.vat_amt||0)}</td>
+      <td style="text-align:right;font-weight:700">${fmt(r.grand_total)}</td>
+    </tr>`;
+  }).join('');
+
+  const vatSection = withVat.length ? `
+    <div class="section-title">📌 รายการที่มี VAT 7% (${withVat.length} รายการ)</div>
     <table>
       <thead><tr>
-        <th width="4%">ที่</th>
-        <th width="10%">เลขที่เอกสาร</th>
-        <th width="9%">วันที่</th>
-        <th width="18%">ชื่อผู้ขาย</th>
-        <th width="13%">เลขผู้เสียภาษี</th>
-        <th width="10%">หมวดหมู่</th>
-        <th width="9%">จำนวน/หน่วย</th>
-        <th width="10%">ก่อนภาษี</th>
-        <th width="8%">VAT 7%</th>
-        <th width="9%">รวมสุทธิ</th>
+        <th width="4%">ที่</th><th width="10%">เลขที่</th><th width="9%">วันที่</th>
+        <th width="18%">ชื่อผู้ขาย</th><th width="13%">เลขผู้เสียภาษี</th>
+        <th width="10%">หมวดหมู่</th><th width="9%">จำนวน/หน่วย</th>
+        <th width="10%">ก่อนภาษี</th><th width="8%">VAT 7%</th><th width="9%">รวมสุทธิ</th>
       </tr></thead>
-      <tbody>${rows}</tbody>
-      <tfoot>
-        <tr class="total-row">
-          <td colspan="7" style="text-align:center">รวมทั้งสิ้น (${no} รายการ)</td>
-          <td style="text-align:right">${fmt(totalSub)}</td>
-          <td style="text-align:right">${fmt(totalVat)}</td>
-          <td style="text-align:right">${fmt(totalGrand)}</td>
-        </tr>
-      </tfoot>
-    </table>
-    <div class="footer">
-      <div>ผู้จัดทำ</div>
-      <div>ผู้ตรวจสอบ</div>
-      <div>ผู้อนุมัติ</div>
-    </div>
-    <p class="print-info">พิมพ์วันที่ ${new Date().toLocaleDateString('th-TH')} เวลา ${new Date().toLocaleTimeString('th-TH')}</p>
-    <script>window.onload=()=>window.print()<\/script>
-    </body></html>`;
-    const w = window.open('','_blank','width=1200,height=800');
-    w.document.write(html);
-    w.document.close();
-  } catch(e){ toast('❌ '+e.message,'err'); }
-};
+      <tbody>${makeRows(withVat)}</tbody>
+      <tfoot><tr class="total-row">
+        <td colspan="7" style="text-align:center">รวม VAT 7%</td>
+        <td style="text-align:right">${fmt(totalSubVat)}</td>
+        <td style="text-align:right">${fmt(totalVatAmt)}</td>
+        <td style="text-align:right">${fmt(totalGrandVat)}</td>
+      </tr></tfoot>
+    </table>` : '';
 
+  const noVatSection = noVat.length ? `
+    <div class="section-title" style="margin-top:16px">📌 รายการที่ไม่มี VAT (${noVat.length} รายการ)</div>
+    <table>
+      <thead><tr>
+        <th width="4%">ที่</th><th width="10%">เลขที่</th><th width="9%">วันที่</th>
+        <th width="18%">ชื่อผู้ขาย</th><th width="13%">เลขผู้เสียภาษี</th>
+        <th width="10%">หมวดหมู่</th><th width="9%">จำนวน/หน่วย</th>
+        <th width="27%">มูลค่า</th>
+      </tr></thead>
+      <tbody>${noVat.map((r,i)=>{
+        const dt=r.doc_date?.toDate?.()?.toLocaleDateString('th-TH')||'—';
+        const qtyUnit=r.qty?`${r.qty} ${r.unit||''}`.trim():'—';
+        return `<tr>
+          <td style="text-align:center">${i+1}</td>
+          <td>${r.doc_no||'—'}</td><td style="text-align:center">${dt}</td>
+          <td>${r.supplier_name||''}</td><td style="text-align:center">${r.tax_id||'—'}</td>
+          <td>${r.category||''}</td><td style="text-align:center">${qtyUnit}</td>
+          <td style="text-align:right;font-weight:700">${fmt(r.subtotal)}</td>
+        </tr>`;
+      }).join('')}</tbody>
+      <tfoot><tr class="total-row">
+        <td colspan="7" style="text-align:center">รวม ไม่มี VAT</td>
+        <td style="text-align:right">${fmt(totalSubNoVat)}</td>
+      </tr></tfoot>
+    </table>` : '';
+
+  const html=`<!DOCTYPE html><html lang="th"><head>
+  <meta charset="UTF-8">
+  <title>รายงานภาษีซื้อ</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    body { font-family: 'Sarabun','TH Sarabun New',sans-serif; font-size:12px; color:#000; }
+    .header { text-align:center; margin-bottom:8px; }
+    .header h2 { font-size:16px; margin:0; }
+    .header p  { margin:2px 0; font-size:11px; }
+    .section-title { font-size:13px; font-weight:bold; margin:8px 0 4px; padding:4px 8px; background:#e8e8e8; border-left:4px solid #333; }
+    table { width:100%; border-collapse:collapse; font-size:11px; }
+    th { background:#d0d0d0; border:1px solid #000; padding:4px 6px; text-align:center; }
+    td { border:1px solid #888; padding:3px 6px; }
+    tr:nth-child(even) td { background:#f9f9f9; }
+    .total-row td { background:#e8e8e8; font-weight:bold; }
+    .grand-box { margin-top:14px; border:2px solid #000; padding:10px 16px; font-size:13px; }
+    .grand-box table { border:none; }
+    .grand-box td { border:none; padding:3px 12px; }
+    .footer { display:flex; justify-content:space-around; margin-top:24px; }
+    .footer div { text-align:center; border-top:1px solid #000; padding-top:4px; width:150px; font-size:11px; }
+    .print-info { font-size:10px; color:#666; margin-top:6px; }
+  </style>
+  </head><body>
+  <div class="header">
+    <h2>ห้างหุ้นส่วนจำกัด สงัดการช่าง</h2>
+    <p>เลขที่ 30/2 หมู่7 ถ.ตรีรัตน์ ต.จันทนิมิต อ.เมือง จ.จันทบุรี 22000</p>
+    <p>เลขประจำตัวผู้เสียภาษีอากร 0215563007471</p>
+    <h3 style="margin:6px 0">รายงานภาษีซื้อ (${selected.length} รายการที่เลือก)</h3>
+  </div>
+
+  ${vatSection}
+  ${noVatSection}
+
+  <div class="grand-box">
+    <b>สรุปยอดรวมทั้งหมด</b>
+    <table style="width:auto;margin-top:6px">
+      ${withVat.length?`
+      <tr><td>มูลค่าก่อนภาษี (มี VAT 7%)</td><td style="text-align:right;min-width:100px">${fmt(totalSubVat)} ฿</td></tr>
+      <tr><td>ภาษีมูลค่าเพิ่ม 7%</td><td style="text-align:right">${fmt(totalVatAmt)} ฿</td></tr>
+      <tr><td>รวมยอด VAT</td><td style="text-align:right">${fmt(totalGrandVat)} ฿</td></tr>`:''}
+      ${noVat.length?`
+      <tr><td>รายการไม่มี VAT</td><td style="text-align:right">${fmt(totalSubNoVat)} ฿</td></tr>`:''}
+      <tr><td style="font-size:14px;font-weight:bold;border-top:2px solid #000">รวมสุทธิทั้งหมด</td>
+          <td style="text-align:right;font-size:14px;font-weight:bold;border-top:2px solid #000">${fmt(totalAll)} ฿</td></tr>
+    </table>
+  </div>
+
+  <div class="footer">
+    <div>ผู้จัดทำ</div>
+    <div>ผู้ตรวจสอบ</div>
+    <div>ผู้อนุมัติ</div>
+  </div>
+  <p class="print-info">พิมพ์วันที่ ${new Date().toLocaleDateString('th-TH')} เวลา ${new Date().toLocaleTimeString('th-TH')}</p>
+  <script>window.onload=()=>window.print()<\/script>
+  </body></html>`;
+
+  const w = window.open('','_blank','width=1200,height=800');
+  w.document.write(html);
+  w.document.close();
+};
 // ── OFFLINE BILL IMPORT ──
 let _offlineRows = []; // แถวที่อ่านจาก Excel
 
@@ -1355,17 +1453,26 @@ table.data-tbl{width:100%;border-collapse:collapse;font-size:13px;}
     <div class="tbl-wrap">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
         <span style="font-size:12px;color:var(--text2)">📋 รายการใบกำกับภาษีซื้อ (100 รายการล่าสุด) — อัพเดทอัตโนมัติทุก 30 วินาที</span>
-        <button class="btn btn-ghost" style="padding:5px 14px;font-size:12px" onclick="loadExpenseList()">🔄 รีเฟรช</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-blue" style="padding:5px 14px;font-size:12px" onclick="printExpenseReport()">🖨 พิมพ์รายการที่เลือก</button>
+          <button class="btn btn-ghost" style="padding:5px 14px;font-size:12px" onclick="loadExpenseList()">🔄 รีเฟรช</button>
+        </div>
+      </div>
+      <!-- Summary Bar -->
+      <div id="expSummaryBar" style="background:var(--sf2);border:1px solid var(--bd);border-radius:8px;padding:10px 16px;margin-bottom:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <span style="color:var(--text2)">เลือกรายการเพื่อดูยอดรวม...</span>
       </div>
       <table class="data-tbl">
         <thead><tr>
+          <th><input type="checkbox" checked onchange="toggleAllExp(this)" title="เลือกทั้งหมด"></th>
           <th>เลขที่เอกสาร</th><th>วันที่</th><th>ชื่อผู้ขาย</th>
           <th>หมวดหมู่</th>
           <th class="num">จำนวน</th><th>หน่วย</th>
           <th class="num">ก่อนภาษี</th><th class="num">VAT</th><th class="num">รวม</th>
+          <th>จัดการ</th>
         </tr></thead>
         <tbody id="expBody">
-          <tr><td colspan="9" style="text-align:center;padding:20px;color:var(--text2)">ยังไม่มีข้อมูล</td></tr>
+          <tr><td colspan="11" style="text-align:center;padding:20px;color:var(--text2)">ยังไม่มีข้อมูล</td></tr>
         </tbody>
       </table>
     </div>
