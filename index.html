@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MaxIT — ระบบจัดการร้านค้า สงัดการช่าง</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&display=swap');
+:root{
+  --bg:#080F1E;--sf:#0D1829;--sf2:#111E33;--bd:#1E3050;
+  --blue:#3B82F6;--green:#10B981;--yellow:#F59E0B;--red:#EF4444;
+  --purple:#8B5CF6;--cyan:#06B6D4;
+  --text:#E2E8F0;--text2:#94A3B8;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Sarabun',sans-serif;
+  min-height:100vh;
+  background-image:
+    radial-gradient(ellipse at 20% 20%, rgba(59,130,246,.08) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 80%, rgba(16,185,129,.06) 0%, transparent 50%);
+}
+
+/* HEADER */
+.header{
+  text-align:center;
+  padding:48px 20px 32px;
+}
+.logo-icon{font-size:52px;margin-bottom:12px;display:block;}
+.company{font-size:26px;font-weight:800;color:#fff;letter-spacing:-0.5px;}
+.sub{font-size:14px;color:var(--text2);margin-top:6px;}
+.divider{
+  width:60px;height:3px;
+  background:linear-gradient(90deg,var(--blue),var(--green));
+  border-radius:99px;margin:16px auto;
+}
+
+/* DATE TIME */
+.datetime{
+  display:flex;justify-content:center;gap:16px;margin-bottom:8px;
+  font-size:13px;color:var(--text2);
+}
+.datetime span{background:var(--sf2);padding:4px 12px;border-radius:99px;border:1px solid var(--bd);}
+
+/* SECTION */
+.section{padding:0 24px 20px;max-width:1100px;margin:0 auto;}
+.section-title{
+  font-size:12px;font-weight:700;color:var(--text2);
+  letter-spacing:2px;text-transform:uppercase;
+  margin-bottom:14px;padding-left:4px;
+  display:flex;align-items:center;gap:8px;
+}
+.section-title::before{content:'';width:3px;height:14px;background:var(--blue);border-radius:99px;display:inline-block;}
+
+/* GRID */
+.grid-main{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:24px;}
+.grid-sub{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:24px;}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:24px;}
+
+/* CARDS */
+.card{
+  background:var(--sf);
+  border:1px solid var(--bd);
+  border-radius:16px;
+  padding:24px 20px;
+  cursor:pointer;
+  text-decoration:none;
+  color:var(--text);
+  display:flex;flex-direction:column;
+  align-items:center;text-align:center;
+  transition:all .2s;
+  position:relative;
+  overflow:hidden;
+}
+.card::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.03) 0%,transparent 60%);
+  pointer-events:none;
+}
+.card:hover{
+  transform:translateY(-3px);
+  box-shadow:0 12px 40px rgba(0,0,0,.4);
+  border-color:rgba(255,255,255,.15);
+}
+.card.blue:hover{border-color:var(--blue);box-shadow:0 12px 40px rgba(59,130,246,.2);}
+.card.green:hover{border-color:var(--green);box-shadow:0 12px 40px rgba(16,185,129,.2);}
+.card.yellow:hover{border-color:var(--yellow);box-shadow:0 12px 40px rgba(245,158,11,.2);}
+.card.purple:hover{border-color:var(--purple);box-shadow:0 12px 40px rgba(139,92,246,.2);}
+.card.cyan:hover{border-color:var(--cyan);box-shadow:0 12px 40px rgba(6,182,212,.2);}
+.card.red:hover{border-color:var(--red);box-shadow:0 12px 40px rgba(239,68,68,.2);}
+
+.card-icon{font-size:44px;margin-bottom:14px;line-height:1;}
+.card-icon.sm{font-size:32px;margin-bottom:10px;}
+.card-title{font-size:17px;font-weight:700;margin-bottom:6px;}
+.card-title.sm{font-size:14px;}
+.card-desc{font-size:12px;color:var(--text2);line-height:1.6;}
+.card-badge{
+  position:absolute;top:12px;right:12px;
+  font-size:10px;font-weight:700;padding:2px 8px;
+  border-radius:99px;
+}
+.badge-main{background:rgba(59,130,246,.2);color:var(--blue);}
+.badge-new{background:rgba(16,185,129,.2);color:var(--green);}
+.badge-acc{background:rgba(139,92,246,.2);color:var(--purple);}
+
+/* ACCENT LINE */
+.card-accent{height:3px;border-radius:99px;margin-top:14px;width:40px;}
+.blue .card-accent{background:var(--blue);}
+.green .card-accent{background:var(--green);}
+.yellow .card-accent{background:var(--yellow);}
+.purple .card-accent{background:var(--purple);}
+.cyan .card-accent{background:var(--cyan);}
+.red .card-accent{background:var(--red);}
+
+/* FOOTER */
+.footer{
+  text-align:center;padding:20px;
+  font-size:11px;color:var(--text2);
+  border-top:1px solid var(--bd);
+  max-width:1100px;margin:0 auto;
+}
+
+/* RESPONSIVE */
+@media(max-width:1024px){
+  .grid-sub{grid-template-columns:repeat(3,1fr);}
+}
+@media(max-width:768px){
+  .grid-main{grid-template-columns:1fr;}
+  .grid-sub{grid-template-columns:repeat(2,1fr);}
+  .grid-4{grid-template-columns:repeat(2,1fr);}
+  .card{padding:20px 16px;}
+  .card-icon{font-size:36px;}
+}
+@media(max-width:480px){
+  .grid-sub{grid-template-columns:1fr;}
+  .grid-4{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <span class="logo-icon">🔥</span>
+  <div class="company">MaxIT System</div>
+  <div class="sub">ห้างหุ้นส่วนจำกัด สงัดการช่าง — ระบบจัดการร้านค้าออนไลน์</div>
+  <div class="divider"></div>
+  <div class="datetime">
+    <span id="clock">⏰ --:--:--</span>
+    <span id="dateTh">📅 --</span>
+  </div>
+</div>
+
+<!-- MAIN PROGRAMS -->
+<div class="section">
+  <div class="section-title">โปรแกรมหลัก</div>
+  <div class="grid-main">
+
+    <a class="card blue" href="admin_panel_v5_fixed.html" target="_blank">
+      <div class="card-badge badge-main">MAIN</div>
+      <div class="card-icon">🏪</div>
+      <div class="card-title">Admin Panel</div>
+      <div class="card-desc">จัดการสินค้า · สต็อก · ออกใบกำกับภาษี<br>ค้นหาสินค้า · ปรับปรุงสต็อก · ประวัติบิล</div>
+      <div class="card-accent"></div>
+    </a>
+
+    <a class="card green" href="tax_report_v1.html" target="_blank">
+      <div class="card-badge badge-new">NEW</div>
+      <div class="card-icon">📊</div>
+      <div class="card-title">รายงานภาษี & บิลย้อนหลัง</div>
+      <div class="card-desc">ภพ.30 รายเดือน · กรอกบิลย้อนหลัง<br>ใบกำกับภาษีซื้อ · Export Excel/PDF</div>
+      <div class="card-accent"></div>
+    </a>
+
+  </div>
+
+  <!-- SUB PROGRAMS -->
+  <div class="section-title">เครื่องมือเพิ่มเติม</div>
+  <div class="grid-sub">
+
+    <a class="card yellow" href="import_tool_v3.html" target="_blank">
+      <div class="card-icon sm">📥</div>
+      <div class="card-title sm">Import / Export</div>
+      <div class="card-desc">นำเข้าสินค้า · ลูกค้า · ผู้จำหน่าย<br>จาก Excel ไป Firebase</div>
+      <div class="card-accent"></div>
+    </a>
+
+    <a class="card cyan" href="backup_tool_v1.html" target="_blank">
+      <div class="card-icon sm">💾</div>
+      <div class="card-title sm">Backup ข้อมูล</div>
+      <div class="card-desc">Backup ทุก Collection เป็น Excel<br>กดปุ่มเดียว ได้ไฟล์ทันที</div>
+      <div class="card-accent"></div>
+    </a>
+
+    <a class="card purple" href="tax_report_v2.html" target="_blank">
+      <div class="card-badge badge-new">NEW</div>
+      <div class="card-icon sm">📂</div>
+      <div class="card-title sm">Import บิลออฟไลน์</div>
+      <div class="card-desc">อัพโหลด Excel บิลออฟไลน์<br>เข้า Firebase ทีเดียว</div>
+      <div class="card-accent"></div>
+    </a>
+
+    <a class="card red" href="delete_tool.html" target="_blank">
+      <div class="card-icon sm">🗑</div>
+      <div class="card-title sm">Delete Tool</div>
+      <div class="card-desc">ลบข้อมูลจาก Firebase<br>ใช้ด้วยความระวัง</div>
+      <div class="card-accent"></div>
+    </a>
+
+    <a class="card cyan" href="update_summary.html" target="_blank">
+      <div class="card-icon sm">🔄</div>
+      <div class="card-title sm">Update Summary</div>
+      <div class="card-desc">อัพเดทสรุปข้อมูลสต็อก<br>และมูลค่าสินค้า</div>
+      <div class="card-accent"></div>
+    </a>
+
+  </div>
+
+  <!-- USER SHORTCUTS -->
+  <div class="section-title">ทางลัดตามผู้ใช้งาน</div>
+  <div class="grid-4">
+
+    <a class="card blue" href="admin_panel_v5_fixed.html" target="_blank">
+      <div class="card-icon sm">👨‍💼</div>
+      <div class="card-title sm">Max (Admin)</div>
+      <div class="card-desc">จัดการทุกอย่าง<br>Admin Panel</div>
+      <div class="card-accent"></div>
+    </a>
+
+    <a class="card green" href="admin_panel_v5_fixed.html#billing" target="_blank">
+      <div class="card-icon sm">💰</div>
+      <div class="card-title sm">แคชเชียร์</div>
+      <div class="card-desc">ออกบิล · รับเงิน<br>Admin Panel</div>
+      <div class="card-accent"></div>
+    </a>
+
+    <a class="card purple" href="tax_report_v1.html" target="_blank">
+      <div class="card-badge badge-acc">บัญชี</div>
+      <div class="card-icon sm">📋</div>
+      <div class="card-title sm">นักบัญชี</div>
+      <div class="card-desc">ภพ.30 · รายงานภาษี<br>Export Excel</div>
+      <div class="card-accent"></div>
+    </a>
+
+    <a class="card yellow" href="admin_panel_v5_fixed.html" target="_blank">
+      <div class="card-icon sm">🏭</div>
+      <div class="card-title sm">พนักงานสงัด</div>
+      <div class="card-desc">ตรวจสต็อก · รับสินค้า<br>Admin Panel</div>
+      <div class="card-accent"></div>
+    </a>
+
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  MaxIT System v5 &nbsp;|&nbsp; ห้างหุ้นส่วนจำกัด สงัดการช่าง &nbsp;|&nbsp;
+  พัฒนาโดย Max & Claude AI &nbsp;|&nbsp;
+  <span id="yearFooter"></span>
+</div>
+
+<script>
+// Clock
+function updateClock(){
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    '⏰ ' + now.toLocaleTimeString('th-TH');
+  document.getElementById('dateTh').textContent =
+    '📅 ' + now.toLocaleDateString('th-TH',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  document.getElementById('yearFooter').textContent = now.getFullYear()+543;
+}
+updateClock();
+setInterval(updateClock,1000);
+</script>
+</body>
+</html>
