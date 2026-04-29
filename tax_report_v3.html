@@ -478,6 +478,22 @@ window.markPaid = window._m_markPaid = async(id)=>{
 };
 
 // ── EXPENSES (ใบกำกับภาษีซื้อ) ──
+window.calcExpense = function() {
+  const qty    = parseFloat(document.getElementById('expQty').value)||0;
+  const price  = parseFloat(document.getElementById('expAmount').value)||0;
+  const vatPct = parseInt(document.getElementById('expVat').value)||0;
+  const sub    = qty * price;
+  const vat    = sub * (vatPct/100);
+  const grand  = sub + vat;
+  const box    = document.getElementById('expCalcBox');
+  if(sub > 0){
+    box.style.display='block';
+    document.getElementById('calcSub').textContent   = sub.toLocaleString('th-TH',{minimumFractionDigits:2}) + ' ฿';
+    document.getElementById('calcVat').textContent   = vat.toLocaleString('th-TH',{minimumFractionDigits:2}) + ' ฿';
+    document.getElementById('calcGrand').textContent = grand.toLocaleString('th-TH',{minimumFractionDigits:2}) + ' ฿';
+  } else { box.style.display='none'; }
+};
+
 window.saveExpense = window._m_saveExpense = async () => {
   const name   = document.getElementById('expName').value.trim();
   const amount = parseFloat(document.getElementById('expAmount').value)||0;
@@ -488,20 +504,21 @@ window.saveExpense = window._m_saveExpense = async () => {
   const qty    = parseFloat(document.getElementById('expQty').value)||0;
   const unit   = document.getElementById('expUnit').value.trim();
   if (!name)   { toast('กรุณากรอกชื่อผู้ขาย/ค่าใช้จ่าย','err'); return; }
-  if (!amount) { toast('กรุณากรอกจำนวนเงิน','err'); return; }
+  if (!amount) { toast('กรุณากรอกราคาต่อหน่วย','err'); return; }
   if (!dateStr){ toast('กรุณาเลือกวันที่','err'); return; }
 
-  const vatPct = parseInt(document.getElementById('expVat').value)||0;
-  const vatAmt = amount*(vatPct/100);
-  const grand  = amount+vatAmt;
+  const vatPct  = parseInt(document.getElementById('expVat').value)||0;
+  const subtotal = qty > 0 ? qty * amount : amount; // ถ้ามีจำนวน × ราคา ถ้าไม่มีใช้ราคาตรงๆ
+  const vatAmt  = subtotal * (vatPct/100);
+  const grand   = subtotal + vatAmt;
   const docDate= Timestamp.fromDate(new Date(dateStr+'T12:00:00'));
 
   try {
     await addDoc(collection(db,'purchase_invoices'),{
       supplier_name:name, tax_id:taxId, doc_no:docNo,
-      category:cat, subtotal:amount, vat_pct:vatPct,
+      category:cat, subtotal:subtotal, vat_pct:vatPct,
       vat_amt:vatAmt, grand_total:grand,
-      qty:qty, unit:unit,
+      qty:qty, unit:unit, unit_price:amount,
       doc_date:docDate, created_at:serverTimestamp(),
       created_by:currentUser?.uid||'',
     });
@@ -1401,7 +1418,7 @@ table.data-tbl{width:100%;border-collapse:collapse;font-size:13px;}
           </div>
           <div class="form-row">
             <label>จำนวนสินค้า</label>
-            <input id="expQty" class="form-inp" type="number" step="0.01" min="0" placeholder="0" value="">
+            <input id="expQty" class="form-inp" type="number" step="0.01" min="0" placeholder="0" oninput="calcExpense()">
           </div>
           <div class="form-row">
             <label>หน่วย</label>
@@ -1418,15 +1435,21 @@ table.data-tbl{width:100%;border-collapse:collapse;font-size:13px;}
             </datalist>
           </div>
           <div class="form-row">
-            <label>⭐ มูลค่าก่อนภาษี (บาท)</label>
-            <input id="expAmount" class="form-inp" type="number" step="0.01" placeholder="0.00">
+            <label>⭐ ราคาต่อหน่วย (บาท)</label>
+            <input id="expAmount" class="form-inp" type="number" step="0.01" placeholder="0.00" oninput="calcExpense()">
           </div>
           <div class="form-row">
             <label>VAT</label>
-            <select id="expVat" class="form-inp">
+            <select id="expVat" class="form-inp" onchange="calcExpense()">
               <option value="7">7% — มี VAT</option>
               <option value="0">0% — ไม่มี VAT</option>
             </select>
+          </div>
+          <!-- ผลคำนวณ -->
+          <div id="expCalcBox" style="background:var(--sf2);border:1px solid var(--bd);border-radius:8px;padding:10px 14px;font-size:13px;display:none;margin-top:4px">
+            <div style="display:flex;justify-content:space-between"><span>ยอดก่อนภาษี</span><span id="calcSub" style="font-weight:600">0.00 ฿</span></div>
+            <div style="display:flex;justify-content:space-between;color:#F59E0B"><span>VAT 7%</span><span id="calcVat">0.00 ฿</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:15px;font-weight:700;border-top:1px solid var(--bd);margin-top:6px;padding-top:6px;color:#10B981"><span>รวมสุทธิ</span><span id="calcGrand">0.00 ฿</span></div>
           </div>
         </div>
         <button class="btn btn-green" style="width:100%;justify-content:center" onclick="saveExpense()">💾 บันทึกใบกำกับภาษีซื้อ</button>
